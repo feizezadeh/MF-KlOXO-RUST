@@ -195,18 +195,24 @@ chmod 755 "$INSTALL_DIR/etc" "$INSTALL_DIR/etc/conf" "$INSTALL_DIR/etc/slavedb" 
 echo 'O:6:"Remote":1:{s:4:"data";a:1:{s:5:"mysql";a:1:{s:10:"dbpassword";s:0:"";}}}' > "$INSTALL_DIR/etc/slavedb/dbadmin"
 echo 'O:6:"Remote":1:{s:4:"data";a:3:{s:3:"web";s:12:"apache_nginx";s:4:"spam";s:10:"bogofilter";s:3:"dns";s:4:"bind";s:4:"pop3";s:7:"courier";s:4:"smtp";s:5:"qmail";}}' > "$INSTALL_DIR/etc/slavedb/driver"
 
-# Create database and grant access
+# Create database and grant access (WITH GRANT OPTION so mfklixo-core can provision user DBs)
 mariadb -u root -e "
 CREATE DATABASE IF NOT EXISTS kloxo;
 CREATE USER IF NOT EXISTS 'kloxo'@'localhost' IDENTIFIED BY '${DB_PASS}';
+CREATE USER IF NOT EXISTS 'kloxo'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 ALTER USER 'kloxo'@'localhost' IDENTIFIED BY '${DB_PASS}';
-GRANT ALL PRIVILEGES ON kloxo.* TO 'kloxo'@'localhost';
+ALTER USER 'kloxo'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
+GRANT ALL PRIVILEGES ON *.* TO 'kloxo'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON *.* TO 'kloxo'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 " 2>/dev/null || mysql -u root -e "
 CREATE DATABASE IF NOT EXISTS kloxo;
 CREATE USER IF NOT EXISTS 'kloxo'@'localhost' IDENTIFIED BY '${DB_PASS}';
+CREATE USER IF NOT EXISTS 'kloxo'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 ALTER USER 'kloxo'@'localhost' IDENTIFIED BY '${DB_PASS}';
-GRANT ALL PRIVILEGES ON kloxo.* TO 'kloxo'@'localhost';
+ALTER USER 'kloxo'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
+GRANT ALL PRIVILEGES ON *.* TO 'kloxo'@'localhost' WITH GRANT OPTION;
+GRANT ALL PRIVILEGES ON *.* TO 'kloxo'@'127.0.0.1' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 " 2>/dev/null || true
 

@@ -306,29 +306,35 @@ pub async fn databases_create(
     sys::validate_ident(&dbname, "database name")?;
     sys::validate_ident(&username, "database username")?;
 
-    // Actually create database in MariaDB
-    let create_db_sql = format!("CREATE DATABASE IF NOT EXISTS `{}`", dbname);
-    let _ = sqlx::query(&create_db_sql).execute(&state.db).await;
+    // Actually create database and user in MariaDB (skip MySQL-only DDL when running on SQLite)
+    if state.cfg.database_url.starts_with("mysql://") {
+        let create_db_sql = format!(
+            "CREATE DATABASE IF NOT EXISTS `{}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+            dbname
+        );
+        sqlx::query(&create_db_sql).execute(&state.db).await?;
 
-    // Create user and grant privileges if password provided
-    if !password.is_empty() {
-        let clean_pass = password.replace('\'', "''");
-        let create_user_sql = format!(
-            "CREATE USER IF NOT EXISTS '{}'@'localhost' IDENTIFIED BY '{}'",
-            username, clean_pass
-        );
-        let alter_user_sql = format!(
-            "ALTER USER '{}'@'localhost' IDENTIFIED BY '{}'",
-            username, clean_pass
-        );
-        let grant_sql = format!(
-            "GRANT ALL PRIVILEGES ON `{}`.* TO '{}'@'localhost'",
-            dbname, username
-        );
-        let _ = sqlx::query(&create_user_sql).execute(&state.db).await;
-        let _ = sqlx::query(&alter_user_sql).execute(&state.db).await;
-        let _ = sqlx::query(&grant_sql).execute(&state.db).await;
-        let _ = sqlx::query("FLUSH PRIVILEGES").execute(&state.db).await;
+        if !password.is_empty() {
+            let clean_pass = password.replace('\'', "''");
+            for host in ["localhost", "127.0.0.1"] {
+                let create_user_sql = format!(
+                    "CREATE USER IF NOT EXISTS '{}'@'{}' IDENTIFIED BY '{}'",
+                    username, host, clean_pass
+                );
+                let alter_user_sql = format!(
+                    "ALTER USER '{}'@'{}' IDENTIFIED BY '{}'",
+                    username, host, clean_pass
+                );
+                let grant_sql = format!(
+                    "GRANT ALL PRIVILEGES ON `{}`.* TO '{}'@'{}'",
+                    dbname, username, host
+                );
+                sqlx::query(&create_user_sql).execute(&state.db).await?;
+                sqlx::query(&alter_user_sql).execute(&state.db).await?;
+                sqlx::query(&grant_sql).execute(&state.db).await?;
+            }
+            let _ = sqlx::query("FLUSH PRIVILEGES").execute(&state.db).await;
+        }
     }
 
     sqlx::query(
