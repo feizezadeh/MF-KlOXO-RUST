@@ -351,24 +351,80 @@ pub async fn system_command_center(
 #[derive(Debug, Deserialize)]
 pub struct ServerActionPayload {
     pub action: String,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 /// `POST /api/v1/server/action` (محافظت‌شده با `Claims`)
 pub async fn server_action(
+    State(state): State<AppState>,
     claims: Claims,
     Json(payload): Json<ServerActionPayload>,
 ) -> ApiResult<Value> {
+    if payload.action == "change_password" {
+        let new_pw = payload.password.as_deref().unwrap_or("").trim();
+        if new_pw.len() < 6 {
+            return Err(ApiError::BadRequest(
+                "Password must be at least 6 characters long".to_string(),
+            ));
+        }
+        let hashed = bcrypt::hash(new_pw, bcrypt::DEFAULT_COST)
+            .map_err(|e| ApiError::Internal(format!("Password hashing failed: {}", e)))?;
+        sqlx::query("UPDATE client SET password = ?, realpass = '' WHERE nname = ?")
+            .bind(&hashed)
+            .bind(&claims.sub)
+            .execute(&state.db)
+            .await?;
+
+        return Ok(Json(json!({
+            "success": true,
+            "message": format!("Password updated successfully for '{}'", claims.sub)
+        })));
+    }
+
     if !claims.is_superadmin() {
         return Err(ApiError::Forbidden("Superadmin role required".to_string()));
     }
+
     match payload.action.as_str() {
+        "maintenance_toggle" => {
+            let path = state.cfg.kloxo_etc_dir.join("system_settings.json");
+            let mut settings: Value = sys::read_json_store(&path, json!({}));
+            let current = settings
+                .get("maintenance")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let next_val = !current;
+            if let Some(obj) = settings.as_object_mut() {
+                obj.insert("maintenance".to_string(), json!(next_val));
+            }
+            sys::write_json_store(&path, &settings)?;
+            return Ok(Json(json!({
+                "success": true,
+                "maintenance": next_val,
+                "message": if next_val { "Maintenance mode enabled" } else { "Maintenance mode disabled" }
+            })));
+        }
         "cleanup" | "drop_caches" => {
             let _ = Command::new("sync").output().await;
         }
         "restart_web" => {
             let _ = Command::new("systemctl").args(["restart", "nginx"]).output().await;
+            let _ = Command::new("systemctl").args(["restart", "apache2"]).output().await;
         }
-        _ => {}
+        "reboot" => {
+            let _ = Command::new("shutdown").args(["-r", "+1"]).output().await;
+            return Ok(Json(json!({
+                "success": true,
+                "message": "Server reboot scheduled in 1 minute"
+            })));
+        }
+        other => {
+            return Err(ApiError::BadRequest(format!(
+                "Unsupported server action '{}'",
+                other
+            )));
+        }
     }
 
     Ok(Json(json!({
