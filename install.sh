@@ -279,8 +279,11 @@ if [ ! -f /usr/share/roundcube/index.php ]; then
 fi
 chown -R www-data:www-data /usr/share/phpmyadmin /var/lib/phpmyadmin /usr/share/roundcube 2>/dev/null || true
 
-# Apache configuration for phpMyAdmin & Webmail
+# Apache configuration on 127.0.0.1:8080 (backend behind Nginx) + phpMyAdmin & Webmail
 if [ -d /etc/apache2/conf-available ]; then
+    echo "Listen 127.0.0.1:8080" > /etc/apache2/ports.conf
+    a2dissite 000-default 2>/dev/null || true
+    a2enmod proxy proxy_fcgi rewrite headers expires setenvif 2>/dev/null || true
     cat << 'EOF' > /etc/apache2/conf-available/phpmyadmin.conf
 Alias /phpmyadmin /usr/share/phpmyadmin
 <Directory /usr/share/phpmyadmin>
@@ -307,7 +310,8 @@ Alias /webmail /usr/share/roundcube
 </Directory>
 EOF
     a2enconf phpmyadmin roundcube 2>/dev/null || true
-    systemctl reload apache2 2>/dev/null || true
+    systemctl enable apache2 2>/dev/null || true
+    systemctl restart apache2 2>/dev/null || true
 fi
 
 # Build and enable Next.js Modern Dashboard
