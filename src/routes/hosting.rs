@@ -306,13 +306,14 @@ pub async fn databases_create(
     sys::validate_ident(&dbname, "database name")?;
     sys::validate_ident(&username, "database username")?;
 
-    // Actually create database and user in MariaDB (skip MySQL-only DDL when running on SQLite)
+    // Actually create database and user in MariaDB using text protocol (raw_sql)
+    // because MariaDB rejects CREATE DATABASE / CREATE USER / GRANT in prepared statements (ER_UNSUPPORTED_PS).
     if state.cfg.database_url.starts_with("mysql://") {
         let create_db_sql = format!(
             "CREATE DATABASE IF NOT EXISTS `{}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
             dbname
         );
-        sqlx::query(&create_db_sql).execute(&state.db).await?;
+        sqlx::raw_sql(&create_db_sql).execute(&state.db).await?;
 
         if !password.is_empty() {
             let clean_pass = password.replace('\'', "''");
@@ -329,11 +330,11 @@ pub async fn databases_create(
                     "GRANT ALL PRIVILEGES ON `{}`.* TO '{}'@'{}'",
                     dbname, username, host
                 );
-                sqlx::query(&create_user_sql).execute(&state.db).await?;
-                sqlx::query(&alter_user_sql).execute(&state.db).await?;
-                sqlx::query(&grant_sql).execute(&state.db).await?;
+                sqlx::raw_sql(&create_user_sql).execute(&state.db).await?;
+                sqlx::raw_sql(&alter_user_sql).execute(&state.db).await?;
+                sqlx::raw_sql(&grant_sql).execute(&state.db).await?;
             }
-            let _ = sqlx::query("FLUSH PRIVILEGES").execute(&state.db).await;
+            let _ = sqlx::raw_sql("FLUSH PRIVILEGES").execute(&state.db).await;
         }
     }
 
@@ -391,9 +392,12 @@ pub async fn databases_delete(
         }
     }
 
-    // Drop database in MariaDB
-    let drop_db_sql = format!("DROP DATABASE IF EXISTS `{}`", dbname);
-    let _ = sqlx::query(&drop_db_sql).execute(&state.db).await;
+    // Drop database in MariaDB using text protocol (raw_sql)
+    sys::validate_ident(&dbname, "database name")?;
+    if state.cfg.database_url.starts_with("mysql://") {
+        let drop_db_sql = format!("DROP DATABASE IF EXISTS `{}`", dbname);
+        let _ = sqlx::raw_sql(&drop_db_sql).execute(&state.db).await;
+    }
 
     sqlx::query("DELETE FROM mysqldb WHERE nname = ? OR dbname = ?")
         .bind(&dbname)
