@@ -469,13 +469,19 @@ export interface MailServerConfig {
   dkim_enabled: boolean;
 }
 
+let cachedToken: string | null | undefined = undefined;
+
 export function getStoredToken(): string | null {
   if (typeof window === 'undefined') return null;
-  return localStorage.getItem('mfklixo_token');
+  if (cachedToken === undefined) {
+    cachedToken = localStorage.getItem('mfklixo_token');
+  }
+  return cachedToken;
 }
 
 export function setStoredToken(token: string | null) {
   if (typeof window === 'undefined') return;
+  cachedToken = token;
   if (token) {
     localStorage.setItem('mfklixo_token', token);
     document.cookie = `kloxo_token=${encodeURIComponent(token)}; path=/; max-age=2592000; SameSite=Lax`;

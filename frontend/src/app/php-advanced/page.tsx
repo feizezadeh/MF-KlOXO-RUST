@@ -76,12 +76,12 @@ export default function AdvancedPhpPage() {
       const curVer = vRes.active || '8.5';
       setSelectedVersion(curVer);
 
-      // 2. Fetch Modules for active version
-      const mRes = await apiFetch<PhpModulesResponse>(`/php/modules?version=${encodeURIComponent(curVer)}`);
+      // 2 & 3. Fetch Modules & INI in parallel (eliminates waterfall)
+      const [mRes, iniRes] = await Promise.all([
+        apiFetch<PhpModulesResponse>(`/php/modules?version=${encodeURIComponent(curVer)}`),
+        apiFetch<PhpIniResponse>(`/php/ini?version=${encodeURIComponent(curVer)}`),
+      ]);
       setModules(mRes.modules || []);
-
-      // 3. Fetch INI
-      const iniRes = await apiFetch<PhpIniResponse>(`/php/ini?version=${encodeURIComponent(curVer)}`);
       setIniContent(iniRes.content || '');
     } catch (err: any) {
       setMessage({ text: err.message || 'Failed to load PHP Advanced configuration', success: false });
@@ -98,9 +98,11 @@ export default function AdvancedPhpPage() {
   const handleVersionSelect = async (ver: string) => {
     setSelectedVersion(ver);
     try {
-      const mRes = await apiFetch<PhpModulesResponse>(`/php/modules?version=${encodeURIComponent(ver)}`);
+      const [mRes, iniRes] = await Promise.all([
+        apiFetch<PhpModulesResponse>(`/php/modules?version=${encodeURIComponent(ver)}`),
+        apiFetch<PhpIniResponse>(`/php/ini?version=${encodeURIComponent(ver)}`),
+      ]);
       setModules(mRes.modules || []);
-      const iniRes = await apiFetch<PhpIniResponse>(`/php/ini?version=${encodeURIComponent(ver)}`);
       setIniContent(iniRes.content || '');
     } catch {
       // ignore

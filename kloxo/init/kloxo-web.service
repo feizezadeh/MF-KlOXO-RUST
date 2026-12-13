@@ -1,6 +1,6 @@
 [Unit]
 Description=Startup script for Mfklixo Control Panel Web Service
-Documentation=https://github.com/feizezadeh/Mfklixo
+Documentation=https://github.com/feizezadeh/MF-KlOXO-RUST
 After=network.target remote-fs.target nss-lookup.target mariadb.service mysql.service php8.5-fpm.service php-fpm.service
 
 [Service]

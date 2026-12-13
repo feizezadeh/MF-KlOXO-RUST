@@ -1,6 +1,6 @@
 [Unit]
 Description=Mfklixo Rust Core Daemon & REST Gateway
-Documentation=https://github.com/feizezadeh/Mfklixo
+Documentation=https://github.com/feizezadeh/MF-KlOXO-RUST
 After=network.target mariadb.service
 
 [Service]

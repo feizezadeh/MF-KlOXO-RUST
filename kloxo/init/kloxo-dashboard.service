@@ -1,6 +1,6 @@
 [Unit]
 Description=Mfklixo Next.js Modern Control Panel Dashboard
-Documentation=https://github.com/feizezadeh/Mfklixo
+Documentation=https://github.com/feizezadeh/MF-KlOXO-RUST
 After=network.target kloxo-web.service
 
 [Service]

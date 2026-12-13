@@ -99,14 +99,14 @@ flowchart TD
 Install Mfklixo on a fresh Ubuntu (20.04, 22.04, 24.04, 26.04), Debian, AlmaLinux, or Rocky Linux server:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/feizezadeh/Mfklixo/modernize-kloxo/install.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/feizezadeh/MF-KlOXO-RUST/modernize-kloxo/install.sh | sudo bash
 ```
 
 Or clone the modernized branch and install locally:
 
 ```bash
-git clone -b modernize-kloxo https://github.com/feizezadeh/Mfklixo.git
-cd Mfklixo
+git clone -b modernize-kloxo https://github.com/feizezadeh/MF-KlOXO-RUST.git
+cd MF-KlOXO-RUST
 sudo bash install.sh
 ```
 

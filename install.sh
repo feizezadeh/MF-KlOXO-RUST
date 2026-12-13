@@ -108,20 +108,23 @@ ln -sf /usr/bin/php /usr/bin/lphp.exe
 # 3. Setup Directory and Clone / Update Mfklixo
 echo -e "${YELLOW}[3/5] Setting up Mfklixo in ${INSTALL_DIR}...${NC}"
 
-# Allow git operations regardless of directory ownership
+# Allow git operations for the installation directory
 git config --global --add safe.directory "$INSTALL_DIR" 2>/dev/null || true
-git config --global --add safe.directory "*" 2>/dev/null || true
 
-if [ -d "$INSTALL_DIR/.git" ]; then
+if [ "$1" = "--local" ] && [ -d "$INSTALL_DIR" ]; then
+    echo -e "${GREEN}[*] --local mode: using existing files in ${INSTALL_DIR} without git reset...${NC}"
+    cd "$INSTALL_DIR"
+elif [ -d "$INSTALL_DIR/.git" ]; then
     echo -e "${GREEN}[*] Existing installation found, pulling latest changes...${NC}"
     cd "$INSTALL_DIR"
+    git remote set-url origin https://github.com/feizezadeh/MF-KlOXO-RUST.git 2>/dev/null || true
     git fetch origin modernize-kloxo
     git reset --hard origin/modernize-kloxo
 else
     if [ -d "$INSTALL_DIR" ]; then
         mv "$INSTALL_DIR" "${INSTALL_DIR}.bak_$(date +%s)"
     fi
-    git clone -b modernize-kloxo https://github.com/feizezadeh/Mfklixo.git "$INSTALL_DIR"
+    git clone -b modernize-kloxo https://github.com/feizezadeh/MF-KlOXO-RUST.git "$INSTALL_DIR"
     cd "$INSTALL_DIR"
 fi
 
@@ -179,13 +182,13 @@ fi
 
 # Setup internal Kloxo database credentials
 if [ ! -f "$INSTALL_DIR/etc/conf/kloxo.pass" ]; then
-    DB_PASS=$(head /dev/urandom | tr -dc A-Za-z0-9 | head -c 16)
+    DB_PASS=$(head -c 32 /dev/urandom | tr -dc A-Za-z0-9 | head -c 24)
     echo "$DB_PASS" > "$INSTALL_DIR/etc/conf/kloxo.pass"
-    chmod 644 "$INSTALL_DIR/etc/conf/kloxo.pass"
 else
     DB_PASS=$(cat "$INSTALL_DIR/etc/conf/kloxo.pass")
-    chmod 644 "$INSTALL_DIR/etc/conf/kloxo.pass"
 fi
+chown lxlabs:www-data "$INSTALL_DIR/etc/conf/kloxo.pass" 2>/dev/null || chown lxlabs:nginx "$INSTALL_DIR/etc/conf/kloxo.pass" 2>/dev/null || true
+chmod 640 "$INSTALL_DIR/etc/conf/kloxo.pass"
 
 chmod 755 "$INSTALL_DIR/etc" "$INSTALL_DIR/etc/conf" "$INSTALL_DIR/etc/slavedb" 2>/dev/null || true
 

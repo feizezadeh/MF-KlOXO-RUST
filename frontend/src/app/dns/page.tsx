@@ -362,7 +362,8 @@ export default function DnsPage() {
                     onClick={() => {
                       setRecType('A');
                       setRecHostname('*');
-                      setRecValue('18.222.232.63');
+                      const firstA = records.find((r) => r.type === 'A')?.value || '';
+                      setRecValue(firstA);
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-1 text-[11px] font-medium text-purple-300 hover:bg-purple-500/20 transition-all"
                   >
@@ -373,7 +374,8 @@ export default function DnsPage() {
                     onClick={() => {
                       setRecType('A');
                       setRecHostname('@');
-                      setRecValue('18.222.232.63');
+                      const firstA = records.find((r) => r.type === 'A')?.value || '';
+                      setRecValue(firstA);
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-sky-500/30 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20 transition-all"
                   >
@@ -421,7 +423,7 @@ export default function DnsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="18.222.232.63 or mail.domain.com"
+                    placeholder="Server IP (e.g. 203.0.113.10) or mail.domain.com"
                     value={recValue}
                     onChange={(e) => setRecValue(e.target.value)}
                     className="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 font-mono text-xs text-white focus:border-sky-500 focus:outline-none"

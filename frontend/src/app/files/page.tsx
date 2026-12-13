@@ -339,12 +339,14 @@ export default function FileManagerPage() {
     if (!confirm(`Are you sure you want to permanently delete ${selectedPaths.length} selected items?`)) return;
     setActionLoading(true);
     try {
-      for (const p of selectedPaths) {
-        await apiFetch('/files', {
-          method: 'DELETE',
-          body: JSON.stringify({ path: p }),
-        });
-      }
+      await Promise.all(
+        selectedPaths.map((p) =>
+          apiFetch('/files', {
+            method: 'DELETE',
+            body: JSON.stringify({ path: p }),
+          }),
+        ),
+      );
       setMessage({ text: `${selectedPaths.length} items deleted`, success: true });
       setSelectedPaths([]);
       await fetchDirectory(currentPath);
