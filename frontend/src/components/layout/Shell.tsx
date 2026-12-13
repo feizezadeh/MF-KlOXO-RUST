@@ -264,6 +264,7 @@ export default function Shell({ children }: ShellProps) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={false}
                     onClick={() => setSidebarOpen(false)}
                     className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all ${
                       active

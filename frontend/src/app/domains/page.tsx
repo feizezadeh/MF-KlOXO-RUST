@@ -16,7 +16,7 @@ export default function DomainsPage() {
   const loadDomains = async () => {
     try {
       const res = await apiFetch<{ success: boolean; domains: DomainItem[] }>('/domains');
-      setDomains(res.domains);
+      setDomains(res?.domains ?? []);
     } catch (err) {
       console.error(err);
     } finally {
