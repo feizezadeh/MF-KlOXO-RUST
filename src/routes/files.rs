@@ -140,13 +140,26 @@ pub async fn files_read_content(
     Json(payload): Json<FileContentPayload>,
 ) -> ApiResult<Value> {
     let target = sys::resolve_safe_path(&state.cfg.home_base_dir, &claims, &payload.path)?;
-    let content = fs::read_to_string(&target)
+    let meta = fs::metadata(&target)
         .map_err(|e| ApiError::NotFound(format!("Cannot read file: {}", e)))?;
+    if meta.len() > 5 * 1024 * 1024 {
+        return Err(ApiError::BadRequest(
+            "File is larger than 5 MB; use Download instead of the text editor".to_string(),
+        ));
+    }
+    let bytes = fs::read(&target)
+        .map_err(|e| ApiError::NotFound(format!("Cannot read file: {}", e)))?;
+    if bytes.iter().take(8192).any(|&b| b == 0) {
+        return Err(ApiError::BadRequest(
+            "Binary file cannot be opened in the text editor — use Download instead".to_string(),
+        ));
+    }
+    let content = String::from_utf8_lossy(&bytes).into_owned();
 
     Ok(Json(json!({
         "success": true,
         "path": target.to_string_lossy(),
-        "size": content.len(),
+        "size": bytes.len(),
         "content": content
     })))
 }

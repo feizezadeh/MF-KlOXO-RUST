@@ -696,7 +696,20 @@ pub async fn ssl_certificates_create(
         }
     }
 
+    // Also expose panel port 7777 over this domain's valid SSL certificate (SNI)
+    let panel_ssl_conf = format!(
+        "server {{\n    listen 7777 ssl;\n    listen [::]:7777 ssl;\n    server_name {d} www.{d};\n    ssl_certificate {cert};\n    ssl_certificate_key {key};\n    ssl_protocols TLSv1.2 TLSv1.3;\n    ssl_ciphers HIGH:!aNULL:!MD5;\n    error_page 497 https://$http_host$request_uri;\n    location ~ /\\. {{ deny all; }}\n    location /api/ {{ proxy_pass http://127.0.0.1:7788; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $connection_upgrade; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }}\n    location /phpmyadmin/ {{ proxy_pass http://127.0.0.1:8080/phpmyadmin/; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 300; }}\n    location /webmail/ {{ proxy_pass http://127.0.0.1:8080/webmail/; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 300; }}\n    location /_next/static/ {{ alias /usr/local/lxlabs/kloxo/frontend/.next/static/; expires 365d; access_log off; }}\n    location / {{ proxy_pass http://127.0.0.1:3000; proxy_http_version 1.1; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection $connection_upgrade; proxy_set_header Host $host; proxy_cache_bypass $http_upgrade; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; }}\n}}\n",
+        d = clean_domain,
+        cert = cert_str,
+        key = key_str
+    );
+    let _ = fs::write(
+        state.cfg.kloxo_etc_dir.join(format!("panel-ssl-{}.conf", clean_domain)),
+        panel_ssl_conf,
+    );
+
     let _ = Command::new("systemctl").args(["reload", "nginx"]).output().await;
+    let _ = Command::new("systemctl").args(["reload", "kloxo-web"]).output().await;
     let _ = Command::new("systemctl").args(["reload", "apache2"]).output().await;
 
     Ok(Json(json!({
