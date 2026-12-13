@@ -669,6 +669,33 @@ pub async fn ssl_certificates_create(
         .execute(&state.db)
         .await;
 
+    // Point existing Nginx vhost configs for this domain to the newly installed certificate
+    let cert_str = cert_file.to_string_lossy().to_string();
+    let key_str = key_file.to_string_lossy().to_string();
+    for vhost_path in [
+        std::path::PathBuf::from(format!("/etc/nginx/conf.d/vhost-{}.conf", clean_domain)),
+        state.cfg.kloxo_httpd_dir.join(format!("{}.conf", clean_domain)),
+    ] {
+        if let Ok(conf) = fs::read_to_string(&vhost_path) {
+            let updated: String = conf
+                .lines()
+                .map(|line| {
+                    let trimmed = line.trim_start();
+                    if trimmed.starts_with("ssl_certificate ") {
+                        format!("    ssl_certificate {};", cert_str)
+                    } else if trimmed.starts_with("ssl_certificate_key ") {
+                        format!("    ssl_certificate_key {};", key_str)
+                    } else {
+                        line.to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                + "\n";
+            let _ = fs::write(&vhost_path, updated);
+        }
+    }
+
     let _ = Command::new("systemctl").args(["reload", "nginx"]).output().await;
     let _ = Command::new("systemctl").args(["reload", "apache2"]).output().await;
 
